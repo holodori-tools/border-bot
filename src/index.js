@@ -878,7 +878,20 @@ const slashCommands = [
   new SlashCommandBuilder()
     .setName("border")
     .setDescription("最新の現在ボーダーと予測画像をまとめてすぐに通知します"),
-].map((cmd) => cmd.toJSON());
+].map((cmd) => {
+  const json = cmd.toJSON();
+  if (["prediction", "nowborder", "border"].includes(json.name)) {
+    // integration_types: 0=サーバーインストール, 1=ユーザーインストール
+    // contexts: 0=サーバー, 1=BotとのDM, 2=プライベートチャンネル（他の人とのDM/グループDM）
+    json.integration_types = [0, 1];
+    json.contexts = [0, 1, 2];
+  } else {
+    // subscribe / unsubscribe はサーバーインストール＆サーバー内のみ
+    json.integration_types = [0];
+    json.contexts = [0];
+  }
+  return json;
+});
 
 async function registerSlashCommands() {
   if (!DISCORD_TOKEN || !DISCORD_CLIENT_ID) return;
@@ -962,6 +975,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
   try {
     if (commandName === "subscribe") {
+      if (!guildId) {
+        await interaction.reply({
+          content: "⚠️ このコマンドはサーバー内のチャンネルでのみ実行できます。",
+          flags: MessageFlags.Ephemeral,
+        });
+        return;
+      }
       if (!canManageSubscribe(interaction)) {
         await interaction.reply({
           content: "⚠️ このコマンドは「サーバー管理」権限を持つメンバーのみ実行できます。",
@@ -978,20 +998,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
       const openMuteUI = interaction.options.getBoolean("mutetime") ?? false;
       if (!openMuteUI) {
-        if (guildId && memStore.guildSettings[guildId]) {
+        if (memStore.guildSettings[guildId]) {
           delete memStore.guildSettings[guildId];
           await saveRedisJson("borderbot:guild_settings", memStore.guildSettings);
         }
         await interaction.reply({
           content: "✅ このチャンネルをボーダー予測の一斉通知先に登録しました（ミュートなし・24時間通知）。",
-          flags: MessageFlags.Ephemeral,
-        });
-        return;
-      }
-
-      if (!guildId) {
-        await interaction.reply({
-          content: "✅ 通知先に登録しました（※時間帯ミュート設定はサーバー内チャンネルでのみ利用できます）。",
           flags: MessageFlags.Ephemeral,
         });
         return;
@@ -1006,6 +1018,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (commandName === "unsubscribe") {
+      if (!guildId) {
+        await interaction.reply({
+          content: "⚠️ このコマンドはサーバー内のチャンネルでのみ実行できます。",
+          flags: MessageFlags.Ephemeral,
+        });
+        return;
+      }
       if (!canManageSubscribe(interaction)) {
         await interaction.reply({
           content: "⚠️ このコマンドは「サーバー管理」権限を持つメンバーのみ実行できます。",
