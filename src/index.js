@@ -906,6 +906,14 @@ async function registerSlashCommands() {
   }
 }
 
+client.on(Events.Error, (err) => {
+  console.error("[Discord] Client エラー:", err);
+});
+
+client.on(Events.ShardError, (err) => {
+  console.error("[Discord] Shard/通信エラー:", err);
+});
+
 client.once(Events.ClientReady, async () => {
   console.log(`[Discord] ログイン完了: ${client.user.tag}`);
   console.log(`[Discord] 導入サーバー一覧 (計 ${client.guilds.cache.size} サーバー):`);
@@ -1400,12 +1408,18 @@ process.on("SIGTERM", () => {
     `[Redis] 読込完了: 購読チャンネル ${memStore.subscriptions.length}ch / イベント ${memStore.events.length}件 / グラフ ${graphCount}件 / NowBorder(${nbTime}) / 予測画像(${hasPred ? "あり" : "なし"})`
   );
 
-  app.listen(PORT, "0.0.0.0", () => {
+app.listen(PORT, "0.0.0.0", () => {
     console.log(`[Web] 管理画面サーバー起動: http://0.0.0.0:${PORT}`);
   });
 
   if (DISCORD_TOKEN) {
-    await client.login(DISCORD_TOKEN);
+    console.log(`[Discord] client.login() を開始します... (token長: ${DISCORD_TOKEN.length})`);
+    try {
+      await client.login(DISCORD_TOKEN);
+      console.log("[Discord] client.login() が完了しました");
+    } catch (err) {
+      console.error("[Discord] ログイン失敗:", err);
+    }
   } else {
     console.warn("[Discord] DISCORD_TOKEN が設定されていません。");
   }
