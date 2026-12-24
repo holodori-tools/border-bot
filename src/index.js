@@ -914,6 +914,20 @@ client.on(Events.ShardError, (err) => {
   console.error("[Discord] Shard/通信エラー:", err);
 });
 
+client.on(Events.Warn, (msg) => {
+  console.warn("[Discord WARN]", msg);
+});
+
+client.on(Events.Debug, (msg) => {
+  const safeMsg = DISCORD_TOKEN ? String(msg).replaceAll(DISCORD_TOKEN, "[TOKEN]") : msg;
+  if (safeMsg.includes("Provided token")) return;
+  console.log("[Discord DEBUG]", safeMsg);
+});
+
+client.rest.on("rateLimited", (info) => {
+  console.warn("[Discord RATE LIMIT]", JSON.stringify(info));
+});
+
 client.once(Events.ClientReady, async () => {
   console.log(`[Discord] ログイン完了: ${client.user.tag}`);
   console.log(`[Discord] 導入サーバー一覧 (計 ${client.guilds.cache.size} サーバー):`);
@@ -1414,6 +1428,22 @@ app.listen(PORT, "0.0.0.0", () => {
 
   if (DISCORD_TOKEN) {
     console.log(`[Discord] client.login() を開始します... (token長: ${DISCORD_TOKEN.length})`);
+    try {
+      const testRes = await fetch("https://discord.com/api/v10/users/@me", {
+        headers: { Authorization: `Bot ${DISCORD_TOKEN}` },
+        signal: AbortSignal.timeout(10000),
+      });
+      console.log(
+        `[Discord 接続テスト] HTTP ${testRes.status} (retry-after: ${testRes.headers.get("retry-after") || "なし"})`
+      );
+      if (!testRes.ok) {
+        const bodyText = await testRes.text();
+        console.log("[Discord 接続テスト 応答]", bodyText.slice(0, 300));
+      }
+    } catch (testErr) {
+      console.error("[Discord 接続テスト 失敗]", testErr.name, testErr.message, testErr.cause || "");
+    }
+
     try {
       await client.login(DISCORD_TOKEN);
       console.log("[Discord] client.login() が完了しました");
